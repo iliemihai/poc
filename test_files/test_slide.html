@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    width: 1920.0px;
+    height: 1080.0px;
+    overflow: hidden;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .slide {
+    position: relative;
+    width: 1920.0px;
+    height: 1080.0px;
+    background: #0F172A;
+    
+    
+  }
+
+  .element {
+    position: absolute;
+    overflow: hidden;
+  }
+
+  .text-element {
+    overflow: visible;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+  }
+
+  .shape-element {}
+  .image-element {}
+  .line-element {}
+</style>
+</head>
+<body>
+<div class="slide">
+
+  <div class="element shape-element" style="left: 0.0px; top: 900.0px; width: 1920.0px; height: 180.0px; z-index: 0; background-color: #3B82F6; opacity: 0.9"></div>
+
+  <div class="element text-element" style="
+        left: 80.0px; top: 200.0px;
+        width: 900.0px; height: 100.0px;
+        z-index: 10;
+        text-align: left;
+        
+    "><span style="font-family: 'Inter', sans-serif; font-size: 56.0px; font-weight: 800; color: #F8FAFC; line-height: 1.2">Slide Redesigner POC</span></div>
+
+  <div class="element text-element" style="
+        left: 80.0px; top: 320.0px;
+        width: 700.0px; height: 50.0px;
+        z-index: 11;
+        text-align: left;
+        
+    "><span style="font-family: 'Inter', sans-serif; font-size: 24.0px; font-weight: 400; color: #94A3B8; line-height: 1.2">Powered by Gemini + PyMuPDF + Fabric.js</span></div>
+
+</div>
+</body>
+</html>

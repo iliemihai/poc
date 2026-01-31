@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slide Redesigner</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&family=Poppins:wght@100;200;300;400;500;600;700;800;900&family=Montserrat:wght@100;200;300;400;500;600;700;800;900&family=Roboto:wght@100;300;400;500;700;900&family=Open+Sans:wght@300;400;500;600;700;800&family=Lato:wght@100;300;400;700;900&family=Raleway:wght@100;300;400;500;600;700;800;900&family=Noto+Sans:wght@100;300;400;500;600;700;800;900&family=Source+Sans+Pro:wght@200;300;400;600;700;900&family=Nunito:wght@200;300;400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #141420;
+    --surface-2: #1e1e2e;
+    --border: #2a2a3e;
+    --text: #e4e4ef;
+    --text-dim: #8888a0;
+    --primary: #6366f1;
+    --primary-hover: #818cf8;
+    --accent: #f59e0b;
+    --danger: #ef4444;
+    --success: #22c55e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── Layout ─────────────────────────────────── */
+  .app {
+    display: grid;
+    grid-template-rows: 56px 1fr;
+    grid-template-columns: 280px 1fr 320px;
+    height: 100vh;
+  }
+
+  .header {
+    grid-column: 1 / -1;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 16px;
+  }
+
+  .header h1 {
+    font-size: 16px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .sidebar-left {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .canvas-area {
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    gap: 12px;
+    overflow: hidden;
+  }
+
+  .sidebar-right {
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  /* ── Upload Zone ────────────────────────────── */
+  .upload-zone {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+  }
+
+  .upload-box {
+    width: 500px;
+    height: 300px;
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .upload-box:hover {
+    border-color: var(--primary);
+    background: rgba(99, 102, 241, 0.05);
+  }
+
+  .upload-box svg {
+    width: 48px;
+    height: 48px;
+    stroke: var(--text-dim);
+  }
+
+  .upload-box p { color: var(--text-dim); font-size: 14px; }
+  .upload-box .hint { font-size: 12px; color: var(--text-dim); opacity: 0.6; }
+
+  /* ── Buttons ────────────────────────────────── */
+  .btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    color: white;
+  }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--text-dim); color: var(--text); }
+  .btn-ghost.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+  .btn-accent {
+    background: var(--accent);
+    color: #000;
+  }
+
+  /* ── Slide Thumbnails ───────────────────────── */
+  .slide-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .slide-thumb {
+    aspect-ratio: 16/9;
+    background: var(--surface-2);
+    border: 2px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    overflow: hidden;
+    transition: all 0.15s;
+    position: relative;
+  }
+
+  .slide-thumb:hover { border-color: var(--border); }
+  .slide-thumb.active { border-color: var(--primary); }
+
+  .slide-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .slide-thumb .label {
+    position: absolute;
+    bottom: 4px;
+    left: 4px;
+    background: rgba(0,0,0,0.7);
+    color: var(--text-dim);
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  /* ── Canvas ─────────────────────────────────── */
+  .canvas-wrapper {
+    background: var(--surface-2);
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    overflow: hidden;
+  }
+
+  .canvas-toolbar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  /* ── Reference Image ────────────────────────── */
+  .reference-container {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .reference-container.visible {
+    display: flex;
+  }
+
+  .reference-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .reference-img-wrapper {
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid var(--accent);
+    box-shadow: 0 4px 16px rgba(245, 158, 11, 0.15);
+  }
+
+  .reference-img-wrapper img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* ── Dual View (reference + editable) ──────── */
+  .dual-view {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  .dual-view .view-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .view-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 4px;
+  }
+
+  .view-label.reference {
+    color: var(--accent);
+    background: rgba(245, 158, 11, 0.1);
+  }
+
+  .view-label.editable {
+    color: var(--success);
+    background: rgba(34, 197, 94, 0.1);
+  }
+
+  /* ── Properties Panel ───────────────────────── */
+  .panel-section {
+    margin-bottom: 16px;
+  }
+
+  .panel-section h3 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+
+  .prop-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .prop-row label {
+    font-size: 12px;
+    color: var(--text-dim);
+    min-width: 60px;
+  }
+
+  .prop-row input, .prop-row select {
+    flex: 1;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    color: var(--text);
+    font-size: 12px;
+  }
+
+  .prop-row input[type="color"] {
+    width: 32px;
+    height: 32px;
+    padding: 2px;
+    cursor: pointer;
+  }
+
+  /* ── AI Panel ───────────────────────────────── */
+  .ai-panel {
+    background: var(--surface-2);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+
+  .ai-panel textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    color: var(--text);
+    font-size: 12px;
+    resize: vertical;
+    min-height: 80px;
+    margin-bottom: 8px;
+  }
+
+  .palette-picker {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+
+  .palette-chip {
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .palette-chip.active { border-color: var(--primary); }
+  .palette-chip:hover { border-color: var(--text-dim); }
+
+  .palette-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+  }
+
+  /* ── Pipeline Status ────────────────────────── */
+  .pipeline-status {
+    background: var(--surface-2);
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 12px;
+    display: none;
+    font-size: 12px;
+  }
+
+  .pipeline-status.visible { display: block; }
+
+  .pipeline-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+  }
+
+  .pipeline-step .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  .pipeline-step.done .dot { background: var(--success); }
+  .pipeline-step.active .dot { background: var(--accent); animation: pulse 1s infinite; }
+  .pipeline-step.error .dot { background: var(--danger); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ── Loading ────────────────────────────────── */
+  .loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+  }
+
+  .loading-overlay.hidden { display: none; }
+
+  .spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Version Toggle ─────────────────────────── */
+  .version-toggle {
+    display: flex;
+    background: var(--surface-2);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .version-toggle button {
+    padding: 6px 16px;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .version-toggle button.active {
+    background: var(--primary);
+    color: white;
+  }
+
+  .status-bar {
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+</style>
+</head>
+<body>
+
+<!-- Upload View -->
+<div id="upload-view" class="app" style="grid-template-columns: 1fr;">
+  <div class="header">
+    <h1>Slide Redesigner</h1>
+    <span class="status-bar">Upload a PDF or PPTX to get started</span>
+  </div>
+  <div class="upload-zone">
+    <div class="upload-box" id="upload-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M12 16V4m0 0L8 8m4-4l4 4M4 14v4a2 2 0 002 2h12a2 2 0 002-2v-4"/>
+      </svg>
+      <p>Drop your PDF or PPTX here</p>
+      <p class="hint">or click to browse</p>
+    </div>
+    <input type="file" id="file-input" accept=".pdf,.pptx" hidden>
+  </div>
+</div>
+
+<!-- Editor View -->
+<div id="editor-view" class="app" style="display: none;">
+  <div class="header">
+    <h1>Slide Redesigner</h1>
+    <div class="version-toggle">
+      <button class="active" data-version="original">Original</button>
+      <button data-version="redesigned">Redesigned</button>
+    </div>
+    <span class="status-bar" id="status"></span>
+    <div style="flex:1"></div>
+    <button class="btn btn-primary" id="btn-save" style="display:none;">Save Edits</button>
+    <button class="btn btn-ghost" id="btn-export-json">Export JSON</button>
+  </div>
+
+  <!-- Left: Slide Thumbnails -->
+  <div class="sidebar-left">
+    <div class="panel-section">
+      <h3>Slides</h3>
+      <div class="slide-list" id="slide-list"></div>
+    </div>
+  </div>
+
+  <!-- Center: Canvas -->
+  <div class="canvas-area">
+    <div class="canvas-toolbar">
+      <button class="btn btn-ghost" id="btn-zoom-fit">Fit</button>
+      <span class="status-bar" id="zoom-label">100%</span>
+      <button class="btn btn-ghost" id="btn-toggle-ref" style="display:none;">Show Reference</button>
+    </div>
+
+    <!-- Dual view: reference + editable -->
+    <div class="dual-view" id="dual-view" style="display:none;">
+      <div class="view-column">
+        <span class="view-label reference">Gemini Reference</span>
+        <div class="reference-img-wrapper">
+          <img id="reference-img" src="" alt="Gemini reference" style="width:460px;">
+        </div>
+      </div>
+      <div class="view-column">
+        <span class="view-label editable">Editable Result</span>
+        <div class="canvas-wrapper" id="canvas-wrapper-dual">
+          <canvas id="fabric-canvas-dual"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Single view (default) -->
+    <div id="single-view">
+      <div class="canvas-wrapper">
+        <canvas id="fabric-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Properties + AI -->
+  <div class="sidebar-right">
+    <!-- AI Redesign Panel -->
+    <div class="panel-section">
+      <h3>AI Redesign</h3>
+      <div class="ai-panel">
+        <div style="display:flex; gap:6px; margin-bottom:10px;">
+          <button class="btn btn-ghost mode-btn active" data-mode="restyle" style="flex:1; font-size:11px;">
+            Restyle
+          </button>
+          <button class="btn btn-ghost mode-btn" data-mode="restructure" style="flex:1; font-size:11px;">
+            Restructure
+          </button>
+        </div>
+        <div id="mode-hint" style="font-size:11px; color:var(--text-dim); margin-bottom:8px;">
+          Keep same style (colors, fonts) — completely rearrange the layout into something new.
+        </div>
+
+        <textarea id="ai-instruction" placeholder="Describe how you want the slide redesigned...">Rearrange elements into a completely new layout. Use cards, columns, or a sidebar. Keep the same colors and fonts but make the spatial arrangement totally different.</textarea>
+
+        <h3 style="margin-top:8px;">Palette</h3>
+        <div class="palette-picker" id="palette-picker"></div>
+
+        <!-- Pipeline status -->
+        <div class="pipeline-status" id="pipeline-status">
+          <div class="pipeline-step" id="step-image">
+            <div class="dot"></div>
+            <span>Generate reference image (Gemini 3 Pro)</span>
+          </div>
+          <div class="pipeline-step" id="step-json">
+            <div class="dot"></div>
+            <span>Extract editable JSON from image</span>
+          </div>
+          <div class="pipeline-step" id="step-refine">
+            <div class="dot"></div>
+            <span>Refine layout to match reference</span>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" id="btn-redesign" style="width:100%; margin-top:8px;">
+          Redesign with Gemini
+        </button>
+      </div>
+    </div>
+
+    <!-- Element Properties -->
+    <div class="panel-section" id="props-panel" style="display:none;">
+      <h3>Element Properties</h3>
+      <div class="prop-row">
+        <label>ID</label>
+        <input type="text" id="prop-id" readonly>
+      </div>
+      <div class="prop-row">
+        <label>Role</label>
+        <select id="prop-role">
+          <option value="title">Title</option>
+          <option value="subtitle">Subtitle</option>
+          <option value="body">Body</option>
+          <option value="author">Author</option>
+          <option value="date">Date</option>
+          <option value="foreground_decoration">FG Decoration</option>
+          <option value="background_decoration">BG Decoration</option>
+          <option value="logo">Logo</option>
+          <option value="icon">Icon</option>
+          <option value="unknown">Unknown</option>
+        </select>
+      </div>
+      <div class="prop-row">
+        <label>X</label>
+        <input type="number" id="prop-x">
+        <label>Y</label>
+        <input type="number" id="prop-y">
+      </div>
+      <div class="prop-row">
+        <label>W</label>
+        <input type="number" id="prop-w">
+        <label>H</label>
+        <input type="number" id="prop-h">
+      </div>
+      <div class="prop-row" id="prop-color-row">
+        <label>Color</label>
+        <input type="color" id="prop-color" value="#000000">
+      </div>
+      <div class="prop-row" id="prop-fontsize-row">
+        <label>Font Size</label>
+        <input type="number" id="prop-fontsize" min="8" max="200">
+      </div>
+      <div class="prop-row" id="prop-fill-row">
+        <label>Fill</label>
+        <input type="color" id="prop-fill" value="#3B82F6">
+      </div>
+    </div>
+
+    <!-- Elements List -->
+    <div class="panel-section">
+      <h3>Elements</h3>
+      <div id="elements-list" style="font-size: 12px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay hidden" id="loading">
+  <div style="text-align:center;">
+    <div class="spinner"></div>
+    <p style="margin-top:12px; color: var(--text-dim);" id="loading-text">Processing...</p>
+  </div>
+</div>
+
+<script>
+const API = '';  // Same origin
+let state = {
+  sessionId: null,
+  presentation: null,
+  currentSlide: 0,
+  version: 'original',
+  fabricCanvas: null,
+  selectedElement: null,
+  showDualView: false,
+  hasReferenceImage: false,
+  currentSlideData: null,  // full slide schema for current slide
+  dirty: false,            // true if edits have been made
+};
+
+const palettes = {
+  'modern-dark': { bg: '#0F172A', surface: '#1E293B', primary: '#3B82F6', accent: '#F59E0B', text: '#F8FAFC' },
+  'clean-light': { bg: '#FFFFFF', surface: '#F8FAFC', primary: '#2563EB', accent: '#DC2626', text: '#0F172A' },
+  'warm-minimal': { bg: '#FFFBF5', surface: '#FEF3E2', primary: '#D97706', accent: '#059669', text: '#1C1917' },
+  'bold-gradient': { bg: '#0D0D0D', surface: '#1A1A2E', primary: '#E94560', accent: '#0F3460', text: '#FFFFFF' },
+};
+
+let selectedPalette = 'modern-dark';
+let selectedMode = 'restyle';
+
+const modeHints = {
+  restyle: 'Keep same style (colors, fonts) — completely rearrange the layout into something new.',
+  restructure: 'Restructure layout into columns, grids, cards — same style, brand new arrangement.',
+};
+
+// ── Init ──────────────────────────────────────────
+function init() {
+  setupUpload();
+  setupPalettePicker();
+  setupVersionToggle();
+  setupButtons();
+  setupModeToggle();
+}
+
+// ── Upload ────────────────────────────────────────
+function setupUpload() {
+  const box = document.getElementById('upload-box');
+  const input = document.getElementById('file-input');
+
+  box.addEventListener('click', () => input.click());
+  box.addEventListener('dragover', e => { e.preventDefault(); box.style.borderColor = 'var(--primary)'; });
+  box.addEventListener('dragleave', () => { box.style.borderColor = ''; });
+  box.addEventListener('drop', e => {
+    e.preventDefault();
+    box.style.borderColor = '';
+    if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+  });
+  input.addEventListener('change', () => { if (input.files.length) uploadFile(input.files[0]); });
+}
+
+async function uploadFile(file) {
+  showLoading('Parsing ' + file.name + '...');
+  const form = new FormData();
+  form.append('file', file);
+
+  try {
+    const res = await fetch(API + '/api/upload', { method: 'POST', body: form });
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+
+    state.sessionId = data.session_id;
+    state.presentation = data.presentation;
+
+    document.getElementById('upload-view').style.display = 'none';
+    document.getElementById('editor-view').style.display = 'grid';
+
+    initEditor();
+    renderSlideList();
+    loadSlide(0);
+  } catch (err) {
+    alert('Upload failed: ' + err.message);
+  } finally {
+    hideLoading();
+  }
+}
+
+// ── Editor ────────────────────────────────────────
+function initEditor() {
+  // Single view canvas
+  initCanvas('fabric-canvas', 960, 540);
+}
+
+function initCanvas(canvasId, w, h) {
+  const canvasEl = document.getElementById(canvasId);
+
+  state.fabricCanvas = new fabric.Canvas(canvasEl, {
+    width: w,
+    height: h,
+    backgroundColor: '#1e1e2e',
+    selection: true,
+  });
+
+  state.fabricCanvas.on('object:selected', onObjectSelected);
+  state.fabricCanvas.on('selection:created', onObjectSelected);
+  state.fabricCanvas.on('selection:updated', onObjectSelected);
+  state.fabricCanvas.on('selection:cleared', () => {
+    document.getElementById('props-panel').style.display = 'none';
+    state.selectedElement = null;
+  });
+  state.fabricCanvas.on('object:modified', onObjectModified);
+
+  // Track text editing (double-click to edit text)
+  state.fabricCanvas.on('text:changed', function(e) {
+    const obj = e.target;
+    if (!obj?._elementData) return;
+    const scale = obj._scale || 1;
+
+    // Sync edited text back to element data
+    const newText = obj.text || '';
+    if (obj._elementData.text_runs?.length) {
+      // Replace all text_runs with a single run containing the new text
+      const firstStyle = obj._elementData.text_runs[0]?.style || {};
+      obj._elementData.text_runs = [{
+        text: newText,
+        style: firstStyle,
+      }];
+    }
+    markDirty();
+  });
+}
+
+function switchToDualView() {
+  document.getElementById('single-view').style.display = 'none';
+  document.getElementById('dual-view').style.display = 'flex';
+  document.getElementById('btn-toggle-ref').style.display = 'inline-block';
+  document.getElementById('btn-toggle-ref').textContent = 'Hide Reference';
+  state.showDualView = true;
+
+  // Initialize dual canvas if needed
+  const dualCanvas = document.getElementById('fabric-canvas-dual');
+  if (!dualCanvas._fabricInited) {
+    // Dispose old canvas
+    if (state.fabricCanvas) {
+      state.fabricCanvas.dispose();
+    }
+    initCanvas('fabric-canvas-dual', 460, 259);
+    dualCanvas._fabricInited = true;
+  }
+}
+
+function switchToSingleView() {
+  document.getElementById('single-view').style.display = 'block';
+  document.getElementById('dual-view').style.display = 'none';
+  document.getElementById('btn-toggle-ref').textContent = 'Show Reference';
+  state.showDualView = false;
+
+  // Reinit single canvas
+  const singleCanvas = document.getElementById('fabric-canvas');
+  if (state.fabricCanvas) {
+    state.fabricCanvas.dispose();
+  }
+  initCanvas('fabric-canvas', 960, 540);
+}
+
+function renderSlideList() {
+  const list = document.getElementById('slide-list');
+  list.innerHTML = '';
+
+  state.presentation.slides.forEach((slide, idx) => {
+    const thumb = document.createElement('div');
+    thumb.className = 'slide-thumb' + (idx === state.currentSlide ? ' active' : '');
+    thumb.innerHTML = `
+      <img src="${API}/api/render/${state.sessionId}/${idx}?version=${state.version}&t=${Date.now()}"
+           alt="Slide ${idx + 1}" loading="lazy">
+      <span class="label">${idx + 1}</span>
+    `;
+    thumb.addEventListener('click', () => loadSlide(idx));
+    list.appendChild(thumb);
+  });
+}
+
+async function loadSlide(idx) {
+  state.currentSlide = idx;
+
+  // Highlight active thumb
+  document.querySelectorAll('.slide-thumb').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
+
+  // Fetch schema
+  try {
+    const res = await fetch(`${API}/api/schema/${state.sessionId}/${idx}?version=${state.version}`);
+    if (!res.ok) throw new Error('Failed to load slide schema');
+    const slideData = await res.json();
+    state.currentSlideData = slideData;
+    state.dirty = false;
+    updateSaveButton();
+    renderSlideOnCanvas(slideData);
+    renderElementsList(slideData);
+    setStatus(`Slide ${idx + 1} loaded`);
+  } catch (err) {
+    // If redesigned version doesn't exist, fall back to original
+    if (state.version === 'redesigned') {
+      const res = await fetch(`${API}/api/schema/${state.sessionId}/${idx}?version=original`);
+      const slideData = await res.json();
+      state.currentSlideData = slideData;
+      state.dirty = false;
+      updateSaveButton();
+      renderSlideOnCanvas(slideData);
+      renderElementsList(slideData);
+      setStatus(`Slide ${idx + 1} (original — not yet redesigned)`);
+    }
+  }
+}
+
+const PRELOADED_FONTS = new Set([
+  'inter','poppins','montserrat','roboto','open sans','lato',
+  'raleway','noto sans','source sans pro','nunito',
+]);
+const SYSTEM_FONTS = new Set([
+  'arial','helvetica','times new roman','times','courier new',
+  'courier','verdana','georgia','trebuchet ms','segoe ui',
+  'calibri','cambria','tahoma','impact',
+]);
+const _loadedFonts = new Set();
+
+async function ensureFontsLoaded(slideData) {
+  const fonts = new Set();
+  for (const el of (slideData.elements || [])) {
+    if (el.text_runs) {
+      for (const run of el.text_runs) {
+        const f = run.style?.font_family;
+        if (f && !PRELOADED_FONTS.has(f.toLowerCase()) && !SYSTEM_FONTS.has(f.toLowerCase()) && !_loadedFonts.has(f)) {
+          fonts.add(f);
+        }
+      }
+    }
+  }
+  if (fonts.size === 0) return;
+  const families = [...fonts].map(f => 'family=' + f.replace(/ /g, '+')).join('&');
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = `https://fonts.googleapis.com/css2?${families}&display=swap`;
+  document.head.appendChild(link);
+  // Wait for fonts to load
+  await Promise.all([...fonts].map(f => {
+    _loadedFonts.add(f);
+    return document.fonts.load(`400 16px "${f}"`).catch(() => {});
+  }));
+}
+
+function renderSlideOnCanvas(slideData) {
+  ensureFontsLoaded(slideData).then(() => {
+    _doRenderSlideOnCanvas(slideData);
+  });
+}
+
+function _doRenderSlideOnCanvas(slideData) {
+  const canvas = state.fabricCanvas;
+  canvas.clear();
+
+  const scaleX = canvas.width / (slideData.width || 1920);
+  const scaleY = canvas.height / (slideData.height || 1080);
+  const scale = Math.min(scaleX, scaleY);
+
+  // Background
+  const bg = slideData.background || {};
+  if (bg.gradient) {
+    // For gradients, render a rect that covers the canvas as background
+    canvas.backgroundColor = bg.color || '#FFFFFF';
+    // Note: Fabric.js doesn't natively support CSS gradients as backgroundColor
+    // We'll render the gradient in the background using a rect
+    const bgRect = new fabric.Rect({
+      left: 0, top: 0,
+      width: canvas.width, height: canvas.height,
+      selectable: false, evented: false,
+      fill: bg.color || '#FFFFFF',
+    });
+    canvas.add(bgRect);
+    canvas.sendToBack(bgRect);
+  } else {
+    canvas.backgroundColor = bg.color || '#FFFFFF';
+  }
+
+  // Sort by z_index
+  const elements = [...(slideData.elements || [])].sort((a, b) => (a.z_index || 0) - (b.z_index || 0));
+
+  elements.forEach(el => {
+    let obj = null;
+
+    if (el.type === 'text' && el.text_runs?.length) {
+      const firstRun = el.text_runs[0];
+      const text = el.text_runs.map(r => r.text).join('');
+      const style = firstRun.style || {};
+
+      obj = new fabric.Textbox(text, {
+        left: el.x * scale,
+        top: el.y * scale,
+        width: el.width * scale,
+        fontSize: (style.font_size || 16) * scale,
+        fontFamily: style.font_family || 'Inter',
+        fontWeight: style.font_weight || 400,
+        fontStyle: style.italic ? 'italic' : 'normal',
+        fill: style.color || '#000000',
+        textAlign: style.text_align || 'left',
+        lineHeight: style.line_height || 1.2,
+      });
+    } else if (el.type === 'shape') {
+      const ss = el.shape_style || {};
+
+      if (el.shape_type === 'ellipse') {
+        obj = new fabric.Ellipse({
+          left: el.x * scale,
+          top: el.y * scale,
+          rx: (el.width * scale) / 2,
+          ry: (el.height * scale) / 2,
+          fill: ss.fill || 'transparent',
+          stroke: ss.stroke || null,
+          strokeWidth: (ss.stroke_width || 0) * scale,
+          opacity: ss.opacity ?? 1,
+        });
+      } else {
+        obj = new fabric.Rect({
+          left: el.x * scale,
+          top: el.y * scale,
+          width: el.width * scale,
+          height: el.height * scale,
+          fill: ss.fill || 'transparent',
+          stroke: ss.stroke || null,
+          strokeWidth: (ss.stroke_width || 0) * scale,
+          opacity: ss.opacity ?? 1,
+          rx: (ss.corner_radius || 0) * scale,
+          ry: (ss.corner_radius || 0) * scale,
+        });
+      }
+    } else if (el.type === 'image' && (el.image_src || el._has_image)) {
+      // Load image from API endpoint
+      const imgUrl = el.image_src
+        ? el.image_src
+        : `${API}/api/image/${state.sessionId}/${state.currentSlide}/${el.id}?version=${state.version}`;
+
+      const targetLeft = el.x * scale;
+      const targetTop = el.y * scale;
+      const targetW = el.width * scale;
+      const targetH = el.height * scale;
+
+      (function(elData, zIdx) {
+        fabric.Image.fromURL(imgUrl, function(img) {
+          if (!img || !img.width) return;
+          const scaleToFitX = targetW / img.width;
+          const scaleToFitY = targetH / img.height;
+
+          img.set({
+            left: targetLeft,
+            top: targetTop,
+            scaleX: scaleToFitX,
+            scaleY: scaleToFitY,
+            angle: elData.rotation || 0,
+          });
+          img._elementData = elData;
+          img._scale = scale;
+
+          const objects = canvas.getObjects();
+          let insertIdx = objects.length;
+          for (let i = 0; i < objects.length; i++) {
+            if (objects[i]._elementData && (objects[i]._elementData.z_index || 0) > (elData.z_index || 0)) {
+              insertIdx = i;
+              break;
+            }
+          }
+          canvas.insertAt(img, insertIdx);
+          canvas.renderAll();
+        }, { crossOrigin: 'anonymous' });
+      })(el, el.z_index || 0);
+
+      return;
+    } else if (el.type === 'line') {
+      obj = new fabric.Line(
+        [el.x * scale, el.y * scale, (el.x2 || el.x + el.width) * scale, (el.y2 || el.y + el.height) * scale],
+        {
+          stroke: el.line_color || '#000',
+          strokeWidth: (el.line_width || 1) * scale,
+        }
+      );
+    }
+
+    if (obj) {
+      obj._elementData = el;
+      obj._scale = scale;
+      if (el.rotation) obj.angle = el.rotation;
+      canvas.add(obj);
+    }
+  });
+
+  canvas.renderAll();
+}
+
+function renderElementsList(slideData) {
+  const list = document.getElementById('elements-list');
+  const elements = slideData.elements || [];
+
+  list.innerHTML = elements.map(el => {
+    const label = el.type === 'text' ?
+      (el.text_runs?.map(r => r.text).join('') || '').substring(0, 30) :
+      el.type === 'image' ? ('image ' + Math.round(el.width) + 'x' + Math.round(el.height)) :
+      el.shape_type || el.type;
+    const roleColor = {
+      title: '#6366f1', subtitle: '#818cf8', body: '#94a3b8',
+      background_decoration: '#22c55e', foreground_decoration: '#f59e0b',
+      author: '#ec4899', date: '#14b8a6', logo: '#06b6d4',
+    }[el.role] || '#666';
+
+    return `<div style="padding: 4px 8px; border-left: 3px solid ${roleColor}; margin-bottom: 4px; cursor: pointer; border-radius: 0 4px 4px 0; background: var(--surface-2);"
+                 onclick="selectElementById('${el.id}')">
+      <span style="color: ${roleColor}; font-weight: 600;">${el.role}</span>
+      <span style="color: var(--text-dim); margin-left: 4px;">${label}</span>
+    </div>`;
+  }).join('');
+}
+
+function selectElementById(id) {
+  const canvas = state.fabricCanvas;
+  const obj = canvas.getObjects().find(o => o._elementData?.id === id);
+  if (obj) {
+    canvas.setActiveObject(obj);
+    canvas.renderAll();
+    showProps(obj);
+  }
+}
+
+// ── Properties ────────────────────────────────────
+function onObjectSelected(e) {
+  const obj = e.selected?.[0] || state.fabricCanvas.getActiveObject();
+  if (obj) showProps(obj);
+}
+
+function showProps(obj) {
+  const el = obj._elementData;
+  if (!el) return;
+
+  state.selectedElement = obj;
+  const panel = document.getElementById('props-panel');
+  panel.style.display = 'block';
+
+  document.getElementById('prop-id').value = el.id;
+  document.getElementById('prop-role').value = el.role;
+  document.getElementById('prop-x').value = Math.round(el.x);
+  document.getElementById('prop-y').value = Math.round(el.y);
+  document.getElementById('prop-w').value = Math.round(el.width);
+  document.getElementById('prop-h').value = Math.round(el.height);
+
+  const isText = el.type === 'text';
+  const isShape = el.type === 'shape';
+
+  document.getElementById('prop-color-row').style.display = isText ? 'flex' : 'none';
+  document.getElementById('prop-fontsize-row').style.display = isText ? 'flex' : 'none';
+  document.getElementById('prop-fill-row').style.display = isShape ? 'flex' : 'none';
+
+  if (isText && el.text_runs?.length) {
+    document.getElementById('prop-color').value = el.text_runs[0].style?.color || '#000000';
+    document.getElementById('prop-fontsize').value = Math.round(el.text_runs[0].style?.font_size || 16);
+  }
+  if (isShape && el.shape_style) {
+    document.getElementById('prop-fill').value = el.shape_style.fill || '#000000';
+  }
+}
+
+function onObjectModified(e) {
+  const obj = e.target;
+  if (!obj?._elementData) return;
+  const scale = obj._scale || 1;
+
+  obj._elementData.x = Math.round(obj.left / scale);
+  obj._elementData.y = Math.round(obj.top / scale);
+
+  if (obj.width && obj.scaleX) {
+    obj._elementData.width = Math.round((obj.width * obj.scaleX) / scale);
+  }
+  if (obj.height && obj.scaleY) {
+    obj._elementData.height = Math.round((obj.height * obj.scaleY) / scale);
+  }
+
+  if (obj.angle !== undefined) {
+    obj._elementData.rotation = Math.round(obj.angle);
+  }
+
+  markDirty();
+  showProps(obj);
+}
+
+function markDirty() {
+  state.dirty = true;
+  updateSaveButton();
+}
+
+function updateSaveButton() {
+  const btn = document.getElementById('btn-save');
+  if (state.dirty) {
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Save Edits';
+  } else {
+    btn.style.display = 'none';
+  }
+}
+
+// ── Palette Picker ────────────────────────────────
+function setupPalettePicker() {
+  const picker = document.getElementById('palette-picker');
+  Object.entries(palettes).forEach(([name, pal]) => {
+    const chip = document.createElement('div');
+    chip.className = 'palette-chip' + (name === selectedPalette ? ' active' : '');
+    chip.title = name;
+    chip.innerHTML = Object.values(pal).map(c =>
+      `<div class="palette-dot" style="background:${c}"></div>`
+    ).join('');
+    chip.addEventListener('click', () => {
+      selectedPalette = name;
+      document.querySelectorAll('.palette-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+    });
+    picker.appendChild(chip);
+  });
+}
+
+// ── Version Toggle ────────────────────────────────
+function setupVersionToggle() {
+  document.querySelectorAll('.version-toggle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.version = btn.dataset.version;
+      document.querySelectorAll('.version-toggle button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      loadSlide(state.currentSlide);
+      renderSlideList();
+    });
+  });
+}
+
+// ── Buttons ───────────────────────────────────────
+function setupModeToggle() {
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedMode = btn.dataset.mode;
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('mode-hint').textContent = modeHints[selectedMode];
+
+      const textarea = document.getElementById('ai-instruction');
+      if (selectedMode === 'restructure') {
+        textarea.value = 'Rearrange into a 3-column card layout with bold section headers. Keep same colors and fonts.';
+      } else {
+        textarea.value = 'Rearrange elements into a completely new layout. Use cards, columns, or a sidebar. Keep the same colors and fonts but make the spatial arrangement totally different.';
+      }
+    });
+  });
+}
+
+function setupButtons() {
+  document.getElementById('btn-redesign').addEventListener('click', doRedesign);
+  document.getElementById('btn-export-json').addEventListener('click', doExportJson);
+  document.getElementById('btn-save').addEventListener('click', doSaveEdits);
+  document.getElementById('btn-zoom-fit').addEventListener('click', () => {
+    if (state.showDualView) {
+      switchToSingleView();
+    }
+    loadSlide(state.currentSlide);
+  });
+  document.getElementById('btn-toggle-ref').addEventListener('click', () => {
+    if (state.showDualView) {
+      switchToSingleView();
+      loadSlide(state.currentSlide);
+    } else if (state.hasReferenceImage) {
+      switchToDualView();
+      loadReferenceImage();
+      loadSlide(state.currentSlide);
+    }
+  });
+
+  // Property change handlers
+  ['prop-role', 'prop-x', 'prop-y', 'prop-w', 'prop-h', 'prop-color', 'prop-fontsize', 'prop-fill'].forEach(id => {
+    document.getElementById(id).addEventListener('change', applyPropChange);
+  });
+}
+
+function applyPropChange() {
+  const obj = state.selectedElement;
+  if (!obj?._elementData) return;
+  const el = obj._elementData;
+  const scale = obj._scale || 1;
+
+  el.role = document.getElementById('prop-role').value;
+  el.x = parseInt(document.getElementById('prop-x').value) || 0;
+  el.y = parseInt(document.getElementById('prop-y').value) || 0;
+  el.width = parseInt(document.getElementById('prop-w').value) || 100;
+  el.height = parseInt(document.getElementById('prop-h').value) || 50;
+
+  obj.set({ left: el.x * scale, top: el.y * scale });
+
+  if (el.type === 'text' && el.text_runs?.length) {
+    const color = document.getElementById('prop-color').value;
+    const fontSize = parseInt(document.getElementById('prop-fontsize').value) || 16;
+    el.text_runs[0].style.color = color;
+    el.text_runs[0].style.font_size = fontSize;
+    obj.set({ fill: color, fontSize: fontSize * scale });
+  }
+
+  if (el.type === 'shape' && el.shape_style) {
+    const fill = document.getElementById('prop-fill').value;
+    el.shape_style.fill = fill;
+    obj.set({ fill: fill });
+  }
+
+  markDirty();
+  state.fabricCanvas.renderAll();
+}
+
+// ── Pipeline Status ───────────────────────────────
+function setPipelineStep(stepId, status) {
+  const el = document.getElementById(stepId);
+  if (!el) return;
+  el.className = 'pipeline-step ' + status;
+}
+
+function showPipeline() {
+  const el = document.getElementById('pipeline-status');
+  el.classList.add('visible');
+  setPipelineStep('step-image', '');
+  setPipelineStep('step-json', '');
+  setPipelineStep('step-refine', '');
+}
+
+function hidePipeline() {
+  document.getElementById('pipeline-status').classList.remove('visible');
+}
+
+// ── Reference Image ───────────────────────────────
+function loadReferenceImage() {
+  const img = document.getElementById('reference-img');
+  img.src = `${API}/api/reference/${state.sessionId}/${state.currentSlide}?t=${Date.now()}`;
+}
+
+// ── AI Redesign ───────────────────────────────────
+async function doRedesign() {
+  const instruction = document.getElementById('ai-instruction').value;
+
+  showPipeline();
+  setPipelineStep('step-image', 'active');
+  showLoading('Step 1/3: Gemini is generating a reference image...');
+
+  const form = new FormData();
+  form.append('instruction', instruction);
+  form.append('palette', selectedPalette);
+  form.append('iterations', '2');
+  form.append('mode', selectedMode);
+
+  try {
+    const res = await fetch(
+      `${API}/api/redesign/${state.sessionId}/${state.currentSlide}`,
+      { method: 'POST', body: form }
+    );
+
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(err);
+    }
+
+    const data = await res.json();
+
+    // Update pipeline steps
+    setPipelineStep('step-image', 'done');
+    setPipelineStep('step-json', 'done');
+    setPipelineStep('step-refine', 'done');
+
+    // Check if we got a reference image
+    state.hasReferenceImage = data.has_reference_image;
+
+    if (state.hasReferenceImage) {
+      // Switch to dual view
+      switchToDualView();
+      loadReferenceImage();
+    }
+
+    // Switch to redesigned view
+    state.version = 'redesigned';
+    document.querySelectorAll('.version-toggle button').forEach(b => {
+      b.classList.toggle('active', b.dataset.version === 'redesigned');
+    });
+
+    state.currentSlideData = data.slide;
+    state.dirty = false;
+    updateSaveButton();
+    renderSlideOnCanvas(data.slide);
+    renderElementsList(data.slide);
+    renderSlideList();
+    setStatus('Redesign complete! Editable result shown alongside Gemini reference.');
+  } catch (err) {
+    setPipelineStep('step-image', 'error');
+    alert('Redesign failed: ' + err.message);
+  } finally {
+    hideLoading();
+    setTimeout(hidePipeline, 3000);
+  }
+}
+
+// ── Save Edits ────────────────────────────────────
+async function doSaveEdits() {
+  if (!state.currentSlideData || !state.dirty) return;
+
+  const canvas = state.fabricCanvas;
+  const slideData = state.currentSlideData;
+  const scale = canvas.width / (slideData.width || 1920);
+
+  // Collect all canvas objects and sync back to slideData.elements
+  const updatedElements = [];
+  const canvasObjects = canvas.getObjects();
+
+  canvasObjects.forEach(obj => {
+    const el = obj._elementData;
+    if (!el) return; // skip background rects etc.
+
+    // Sync position and size from canvas object
+    el.x = Math.round(obj.left / scale);
+    el.y = Math.round(obj.top / scale);
+
+    if (el.type === 'text') {
+      // For text: width is from the textbox, height auto-calculated
+      el.width = Math.round((obj.width * (obj.scaleX || 1)) / scale);
+      el.height = Math.round((obj.height * (obj.scaleY || 1)) / scale);
+
+      // Sync text content if user edited it
+      const currentText = obj.text || '';
+      if (el.text_runs?.length) {
+        const firstStyle = el.text_runs[0]?.style || {};
+        // Update font size if changed via properties panel
+        if (obj.fontSize) {
+          firstStyle.font_size = Math.round(obj.fontSize / scale);
+        }
+        if (obj.fill) {
+          firstStyle.color = obj.fill;
+        }
+        el.text_runs = [{ text: currentText, style: firstStyle }];
+      }
+    } else if (el.type === 'shape') {
+      el.width = Math.round((obj.width * (obj.scaleX || 1)) / scale);
+      el.height = Math.round((obj.height * (obj.scaleY || 1)) / scale);
+      if (el.shape_style && obj.fill) {
+        el.shape_style.fill = obj.fill;
+      }
+      if (el.shape_style && obj.opacity !== undefined) {
+        el.shape_style.opacity = obj.opacity;
+      }
+    } else if (el.type === 'image') {
+      el.width = Math.round((obj.width * (obj.scaleX || 1)) / scale);
+      el.height = Math.round((obj.height * (obj.scaleY || 1)) / scale);
+    } else if (el.type === 'line') {
+      // Lines store endpoints
+      const coords = obj.calcLinePoints ? obj.calcLinePoints() : {};
+      if (coords.x1 !== undefined) {
+        el.x = Math.round((obj.left + coords.x1) / scale);
+        el.y = Math.round((obj.top + coords.y1) / scale);
+        el.x2 = Math.round((obj.left + coords.x2) / scale);
+        el.y2 = Math.round((obj.top + coords.y2) / scale);
+      }
+    }
+
+    if (obj.angle) {
+      el.rotation = Math.round(obj.angle);
+    }
+
+    updatedElements.push(el);
+  });
+
+  // Build the slide schema to save
+  slideData.elements = updatedElements;
+
+  setStatus('Saving...');
+  try {
+    const res = await fetch(
+      `${API}/api/schema/${state.sessionId}/${state.currentSlide}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(slideData),
+      }
+    );
+
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(err);
+    }
+
+    state.dirty = false;
+    updateSaveButton();
+
+    // Refresh thumbnail
+    renderSlideList();
+    setStatus(`Slide ${state.currentSlide + 1} saved`);
+  } catch (err) {
+    alert('Save failed: ' + err.message);
+    setStatus('Save failed');
+  }
+}
+
+// ── Export ─────────────────────────────────────────
+async function doExportJson() {
+  try {
+    const res = await fetch(`${API}/api/schema/${state.sessionId}/${state.currentSlide}?version=${state.version}`);
+    const data = await res.json();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `slide_${state.currentSlide}_${state.version}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    alert('Export failed: ' + err.message);
+  }
+}
+
+// ── Helpers ───────────────────────────────────────
+function showLoading(text) {
+  document.getElementById('loading-text').textContent = text || 'Processing...';
+  document.getElementById('loading').classList.remove('hidden');
+}
+
+function hideLoading() {
+  document.getElementById('loading').classList.add('hidden');
+}
+
+function setStatus(text) {
+  const el = document.getElementById('status');
+  if (el) el.textContent = text;
+}
+
+// ── Start ─────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
